@@ -5,6 +5,7 @@ import { GestaoProjetos } from "./GestaoProjetos";
 import { ligarGestao, publicadorEventosProjetos } from "./ligarGestao";
 import { registrarRotasProjetos } from "./rotas";
 import { criarAppSaude } from "../comum/health";
+import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -12,6 +13,8 @@ import { FILA_EVENTOS_PROJETOS } from "../../eventos/eventosProjeto";
 
 /** cinebridge-projetos: registra o ciclo de vida dos projetos e publica eventos-projetos. */
 async function bootstrap(): Promise<void> {
+  const obs = criarObservabilidade("cinebridge-projetos");
+  redirecionarConsole(obs.logger);
   const dataSource = criarDataSourceProjetos();
   await dataSource.initialize();
 
@@ -23,7 +26,7 @@ async function bootstrap(): Promise<void> {
   const app = criarAppSaude("cinebridge-projetos", {
     banco: () => dataSource.query("SELECT 1"),
     rabbitmq: () => canal.declararFila(FILA_EVENTOS_PROJETOS)
-  });
+  }, obs);
   registrarRotasProjetos(app, gestao);
   await app.listen({ port: Number(process.env.PROJETOS_PORT ?? 3002), host: "0.0.0.0" });
   console.log(`[PROJETOS] consumindo eventos da api; health e consulta na porta ${process.env.PROJETOS_PORT ?? 3002}`);

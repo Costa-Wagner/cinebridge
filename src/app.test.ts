@@ -8,6 +8,7 @@ import { MembroEquipe } from "./domain/entities/MembroEquipe";
 import { Profissional } from "./domain/entities/Profissional";
 import { Papel } from "./domain/enums/Papel";
 import { StatusEquipe } from "./domain/enums/StatusEquipe";
+import { criarObservabilidade } from "./observabilidade";
 import { ConfiguracaoDecoradores } from "./decoradores/PilhaDecoradores";
 
 const ID = "0350ed4b-6747-4d61-946f-32a935d8f85d";
@@ -54,6 +55,15 @@ function montar() {
 }
 
 describe("API", () => {
+  it("com observabilidade expoe /metrics e conta as rotas de negocio", async () => {
+    const { servico } = montar();
+    servico.buscarEquipe.mockResolvedValue(null);
+    const app = criarApp(servico as unknown as ServicoProjetos, { observabilidade: criarObservabilidade("cinebridge-api") });
+    await app.inject({ method: "GET", url: `/projetos/${ID}/equipe` });
+    const texto = (await app.inject({ method: "GET", url: "/metrics" })).body;
+    expect(texto).toContain('http_requests_total{metodo="GET",rota="/projetos/:id/equipe",status="404",servico="cinebridge-api"} 1');
+  });
+
   it("GET /health responde ok", async () => {
     const { app } = montar();
 

@@ -6,6 +6,7 @@ import { EnviadorEmailSimulado, EnviadorMensagemInternaSimulado } from "./enviad
 import { ligarNotificacoes } from "./ligarNotificacoes";
 import { registrarRotasNotificacoes } from "./rotas";
 import { criarAppSaude } from "../comum/health";
+import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -13,6 +14,8 @@ import { FILA_EVENTOS_NOTIFICACOES } from "../../eventos/eventosNotificacao";
 
 /** cinebridge-notificacoes: envia e registra e-mails e mensagens internas a partir dos eventos. */
 async function bootstrap(): Promise<void> {
+  const obs = criarObservabilidade("cinebridge-notificacoes");
+  redirecionarConsole(obs.logger);
   const dataSource = criarDataSourceNotificacoes();
   await dataSource.initialize();
 
@@ -24,7 +27,7 @@ async function bootstrap(): Promise<void> {
   const app = criarAppSaude("cinebridge-notificacoes", {
     banco: () => dataSource.query("SELECT 1"),
     rabbitmq: () => canal.declararFila(FILA_EVENTOS_NOTIFICACOES)
-  });
+  }, obs);
   registrarRotasNotificacoes(app, servico);
   await app.listen({ port: Number(process.env.NOTIFICACOES_PORT ?? 3003), host: "0.0.0.0" });
   console.log(`[NOTIFICACOES] consumindo eventos; health e consulta na porta ${process.env.NOTIFICACOES_PORT ?? 3003}`);

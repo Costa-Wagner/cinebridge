@@ -10,6 +10,7 @@ import { Equipe } from "./domain/entities/Equipe";
 import { Profissional } from "./domain/entities/Profissional";
 import { MembroEquipe } from "./domain/entities/MembroEquipe";
 import { Verificacao, executarVerificacoes } from "./servicos/comum/health";
+import { Observabilidade, instrumentarHttp, opcoesFastify } from "./observabilidade";
 
 const resumo = (p: Profissional) => ({ id: p.id, nome: p.nome });
 
@@ -89,8 +90,12 @@ const schemaResponderConvite = {
   body: { type: "object", required: ["aceito"], properties: { aceito: { type: "boolean" } } }
 };
 
-export function criarApp(servico: ServicoProjetos, opcoes: { logger?: boolean; verificacoes?: Record<string, Verificacao> } = {}): FastifyInstance {
-  const app = Fastify({ logger: opcoes.logger ?? false });
+export function criarApp(
+  servico: ServicoProjetos,
+  opcoes: { logger?: boolean; verificacoes?: Record<string, Verificacao>; observabilidade?: Observabilidade } = {}
+): FastifyInstance {
+  const app = Fastify(opcoes.observabilidade ? opcoesFastify(opcoes.observabilidade) : { logger: opcoes.logger ?? false });
+  if (opcoes.observabilidade) instrumentarHttp(app, opcoes.observabilidade.metricas);
 
   app.setErrorHandler((erro, request, reply) => {
     if (erro instanceof ProjetoInvalidoError) {

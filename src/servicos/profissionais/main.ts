@@ -9,10 +9,13 @@ import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { registrarRespondedor } from "../../mensageria/ResponderRPC";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
 import { criarAppSaude } from "../comum/health";
+import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
 import { criarTratadorConsultas } from "./tratadorConsultas";
 
 /** cinebridge-profissionais: dono do cadastro; responde as consultas da api na fila consulta-profissionais. */
 async function bootstrap(): Promise<void> {
+  const obs = criarObservabilidade("cinebridge-profissionais");
+  redirecionarConsole(obs.logger);
   const dataSource = criarDataSourceProfissionais();
   await dataSource.initialize();
   if (await semearProfissionaisSeVazio(dataSource)) console.log("[PROFISSIONAIS] cadastro inicial criado");
@@ -24,7 +27,7 @@ async function bootstrap(): Promise<void> {
   const app = criarAppSaude("cinebridge-profissionais", {
     banco: () => dataSource.query("SELECT 1"),
     rabbitmq: () => canal.declararFila(FILA_CONSULTA_PROFISSIONAIS)
-  });
+  }, obs);
   await app.listen({ port: Number(process.env.PROFISSIONAIS_PORT ?? 3001), host: "0.0.0.0" });
   console.log(`[PROFISSIONAIS] ouvindo ${FILA_CONSULTA_PROFISSIONAIS}; health na porta ${process.env.PROFISSIONAIS_PORT ?? 3001}`);
 }
