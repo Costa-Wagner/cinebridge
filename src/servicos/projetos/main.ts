@@ -5,7 +5,7 @@ import { GestaoProjetos } from "./GestaoProjetos";
 import { ligarGestao, publicadorEventosProjetos } from "./ligarGestao";
 import { registrarRotasProjetos } from "./rotas";
 import { criarAppSaude } from "../comum/health";
-import { criarObservabilidade, redirecionarConsole, registrarMetricasProjetos } from "../../observabilidade";
+import { criarObservabilidade, iniciarTracing, redirecionarConsole, registrarMetricasProjetos } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -15,6 +15,7 @@ import { FILA_EVENTOS_PROJETOS } from "../../eventos/eventosProjeto";
 async function bootstrap(): Promise<void> {
   const obs = criarObservabilidade("cinebridge-projetos");
   redirecionarConsole(obs.logger);
+  iniciarTracing("cinebridge-projetos");
   const dataSource = criarDataSourceProjetos();
   await dataSource.initialize();
 

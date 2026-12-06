@@ -11,6 +11,8 @@ export * from "./logger";
 export * from "./metricas";
 export * from "./instrumentarHttp";
 export * from "./metricasDominio";
+export * from "./spans";
+export * from "./tracing";
 
 export interface Observabilidade {
   servico: string;

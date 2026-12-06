@@ -2,6 +2,7 @@ jest.mock("amqplib", () => ({ connect: jest.fn() }));
 
 import * as amqp from "amqplib";
 import { CanalAmqp, conectarAmqp } from "./CanalAmqp";
+import { CanalComTracing } from "./CanalComTracing";
 
 const connect = amqp.connect as unknown as jest.Mock;
 type Callback = (erro: unknown) => void;
@@ -49,6 +50,8 @@ describe("CanalAmqp", () => {
     expect(fila).toBe("f");
     expect(JSON.parse(conteudo.toString())).toEqual({ a: 1 });
     expect(opcoes).toMatchObject({ persistent: true, contentType: "application/json", correlationId: "c", replyTo: "r" });
+    await adaptador.publicar("f", 1, { cabecalhos: { traceparent: "tp" } });
+    expect(canal.sendToQueue.mock.calls[1][2]).toMatchObject({ headers: { traceparent: "tp" } });
   });
 
   it("publicar sem corpo envia null; erro de confirmacao rejeita", async () => {
@@ -125,7 +128,8 @@ describe("conectarAmqp", () => {
     const { conexao } = criarFakes();
     connect.mockResolvedValue(conexao);
     const canal = await conectarAmqp("amqp://x");
-    expect(canal).toBeInstanceOf(CanalAmqp);
+    expect(canal).toBeInstanceOf(CanalComTracing);
+    expect((canal as CanalComTracing).interno).toBeInstanceOf(CanalAmqp);
     expect(connect).toHaveBeenCalledWith("amqp://x");
     const [evento, ouvinte] = conexao.on.mock.calls[0];
     expect(evento).toBe("error");

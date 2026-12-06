@@ -9,13 +9,14 @@ import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { registrarRespondedor } from "../../mensageria/ResponderRPC";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
 import { criarAppSaude } from "../comum/health";
-import { criarObservabilidade, redirecionarConsole, registrarMetricasProfissionais } from "../../observabilidade";
+import { criarObservabilidade, iniciarTracing, redirecionarConsole, registrarMetricasProfissionais } from "../../observabilidade";
 import { criarTratadorConsultas } from "./tratadorConsultas";
 
 /** cinebridge-profissionais: dono do cadastro; responde as consultas da api na fila consulta-profissionais. */
 async function bootstrap(): Promise<void> {
   const obs = criarObservabilidade("cinebridge-profissionais");
   redirecionarConsole(obs.logger);
+  iniciarTracing("cinebridge-profissionais");
   const dataSource = criarDataSourceProfissionais();
   await dataSource.initialize();
   if (await semearProfissionaisSeVazio(dataSource)) console.log("[PROFISSIONAIS] cadastro inicial criado");

@@ -1,6 +1,8 @@
 export interface MetadadosMQ {
   correlationId?: string;
   replyTo?: string;
+  /** Cabecalhos de propagacao (traceparent, x-correlation-id); viajam nos headers da mensagem AMQP. */
+  cabecalhos?: Record<string, string>;
 }
 
 export interface MensagemMQ extends MetadadosMQ {

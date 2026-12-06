@@ -21,6 +21,11 @@
     "carga": "node -r ts-node/register src/integracao/testeDeCarga.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.223.2",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
+    "@opentelemetry/sdk-trace-node": "2.12.1",
     "amqplib": "^2.3.1",
     "dotenv": "^16.4.5",
     "fastify": "^4.28.1",

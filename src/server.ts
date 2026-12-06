@@ -10,13 +10,14 @@ import { ConfiguracaoDecoradores } from "./decoradores/PilhaDecoradores";
 import { criarBarramento } from "./eventos/criarBarramento";
 import { BarramentoRabbitMQ } from "./eventos/BarramentoRabbitMQ";
 import { TOPICO_EQUIPE_FORMADA } from "./eventos/BarramentoEventos";
-import { criarMetricasApi, criarObservabilidade, redirecionarConsole } from "./observabilidade";
+import { criarMetricasApi, criarObservabilidade, iniciarTracing, redirecionarConsole } from "./observabilidade";
 import { ArmazemCache } from "./decoradores/ArmazemCache";
 import { selecionarAdaptadorProfissional } from "./adaptadores/profissional/selecionarAdaptadorProfissional";
 
 async function bootstrap(): Promise<void> {
   const obs = criarObservabilidade("cinebridge-api");
   redirecionarConsole(obs.logger);
+  iniciarTracing("cinebridge-api");
   await AppDataSource.initialize();
   const barramento = await criarBarramento();
   console.log(`[BARRAMENTO] ${process.env.BARRAMENTO ?? "memoria"}`);

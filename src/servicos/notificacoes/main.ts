@@ -6,7 +6,7 @@ import { EnviadorEmailSimulado, EnviadorMensagemInternaSimulado } from "./enviad
 import { ligarNotificacoes } from "./ligarNotificacoes";
 import { registrarRotasNotificacoes } from "./rotas";
 import { criarAppSaude } from "../comum/health";
-import { criarMetricasNotificacoes, criarObservabilidade, redirecionarConsole } from "../../observabilidade";
+import { criarMetricasNotificacoes, criarObservabilidade, iniciarTracing, redirecionarConsole } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -16,6 +16,7 @@ import { FILA_EVENTOS_NOTIFICACOES } from "../../eventos/eventosNotificacao";
 async function bootstrap(): Promise<void> {
   const obs = criarObservabilidade("cinebridge-notificacoes");
   redirecionarConsole(obs.logger);
+  iniciarTracing("cinebridge-notificacoes");
   const dataSource = criarDataSourceNotificacoes();
   await dataSource.initialize();
 

@@ -1,6 +1,7 @@
 import * as amqp from "amqplib";
 import type { ConfirmChannel } from "amqplib";
 import { CanalMensageria, MetadadosMQ, OpcoesFila, TratadorMQ } from "./CanalMensageria";
+import { CanalComTracing } from "./CanalComTracing";
 
 /** Canal RabbitMQ: filas duraveis, mensagens persistentes, confirmacao de publicacao e ack manual. */
 export class CanalAmqp implements CanalMensageria {
@@ -21,7 +22,7 @@ export class CanalAmqp implements CanalMensageria {
       this.canal.sendToQueue(
         fila,
         conteudo,
-        { persistent: true, contentType: "application/json", correlationId: meta.correlationId, replyTo: meta.replyTo },
+        { persistent: true, contentType: "application/json", correlationId: meta.correlationId, replyTo: meta.replyTo, headers: meta.cabecalhos },
         (erro) => (erro ? reject(erro) : resolve())
       );
     });
@@ -37,7 +38,8 @@ export class CanalAmqp implements CanalMensageria {
           await tratador({
             corpo: JSON.parse(mensagem.content.toString()),
             correlationId: mensagem.properties.correlationId,
-            replyTo: mensagem.properties.replyTo
+            replyTo: mensagem.properties.replyTo,
+            cabecalhos: mensagem.properties.headers
           });
           this.canal.ack(mensagem);
         } catch (erro) {
@@ -70,7 +72,7 @@ export async function conectarAmqp(url: string, opcoes: OpcoesConexao = {}): Pro
       const conexao = await amqp.connect(url);
       conexao.on("error", (erro: Error) => console.error("[RABBITMQ] erro de conexao:", erro.message));
       const canal = await conexao.createConfirmChannel();
-      return new CanalAmqp(conexao, canal);
+      return new CanalComTracing(new CanalAmqp(conexao, canal));
     } catch (erro) {
       ultimoErro = erro;
       console.warn(`[RABBITMQ] tentativa ${tentativa}/${tentativas} de conexao falhou`);
