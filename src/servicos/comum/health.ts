@@ -1,4 +1,5 @@
 import Fastify, { FastifyInstance } from "fastify";
+import { Observabilidade, instrumentarHttp, opcoesFastify } from "../../observabilidade";
 
 export type Verificacao = () => Promise<unknown>;
 
@@ -18,8 +19,9 @@ export async function executarVerificacoes(verificacoes: Record<string, Verifica
 }
 
 /** App minimo dos servicos de apoio: GET /health responde 200 so' se todas as dependencias respondem. */
-export function criarAppSaude(servico: string, verificacoes: Record<string, Verificacao> = {}): FastifyInstance {
-  const app = Fastify({ logger: false });
+export function criarAppSaude(servico: string, verificacoes: Record<string, Verificacao> = {}, obs?: Observabilidade): FastifyInstance {
+  const app = Fastify(opcoesFastify(obs));
+  if (obs) instrumentarHttp(app, obs.metricas);
   app.get("/health", async (_request, reply) => {
     const falhas = await executarVerificacoes(verificacoes);
     if (Object.keys(falhas).length > 0) return reply.status(503).send({ servico, status: "indisponivel", falhas });
