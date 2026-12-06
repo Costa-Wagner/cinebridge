@@ -6,7 +6,7 @@ import { EnviadorEmailSimulado, EnviadorMensagemInternaSimulado } from "./enviad
 import { ligarNotificacoes } from "./ligarNotificacoes";
 import { registrarRotasNotificacoes } from "./rotas";
 import { criarAppSaude } from "../comum/health";
-import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
+import { criarMetricasNotificacoes, criarObservabilidade, redirecionarConsole } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -21,7 +21,10 @@ async function bootstrap(): Promise<void> {
 
   const canal = await conectarAmqp(montarUrlMQ());
   const barramento = new BarramentoRabbitMQ(canal);
-  const servico = new ServicoNotificacoes(dataSource.getRepository(Notificacao), [new EnviadorEmailSimulado(), new EnviadorMensagemInternaSimulado()]);
+  const servico = new ServicoNotificacoes(dataSource.getRepository(Notificacao), [new EnviadorEmailSimulado(), new EnviadorMensagemInternaSimulado()],
+    undefined,
+    criarMetricasNotificacoes(obs.metricas)
+  );
   await ligarNotificacoes(barramento, servico);
 
   const app = criarAppSaude("cinebridge-notificacoes", {

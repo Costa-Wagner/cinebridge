@@ -16,6 +16,8 @@ import { Convite } from "../domain/entities/Convite";
 import { Recomendacao } from "../domain/entities/Recomendacao";
 import { CatalogoProfissionais } from "./CatalogoProfissionais";
 import { ConfiguracaoDecoradores } from "../decoradores/PilhaDecoradores";
+import { MetricasDecorator } from "../decoradores/MetricasDecorator";
+import type { MetricasApi } from "../observabilidade/metricasDominio";
 import { AdaptadorInterno } from "../adaptadores/profissional/AdaptadorInterno";
 import { BarramentoEventos } from "../eventos/BarramentoEventos";
 import { TOPICO_PROJETO_ATUALIZADO, TOPICO_PROJETO_CRIADO, resumirProjeto } from "../eventos/eventosProjeto";
@@ -36,7 +38,8 @@ export class ServicoProjetos {
     private readonly sistema: SistemaRecomendacao,
     catalogo?: CatalogoProfissionais,
     readonly decoradores: ConfiguracaoDecoradores = new ConfiguracaoDecoradores(),
-    private readonly eventos?: BarramentoEventos
+    private readonly eventos?: BarramentoEventos,
+    private readonly metricas?: MetricasApi
   ) {
     this.catalogo = catalogo ?? new CatalogoProfissionais(dataSource);
     if (!sistema.temAdaptadorProfissional()) {
@@ -147,12 +150,15 @@ export class ServicoProjetos {
     if (!membro?.convite) throw new OperacaoInvalidaError("Convite nao pertence a equipe atual");
 
     membro.convite.status = aceito ? StatusConvite.ACEITO : StatusConvite.RECUSADO;
+    this.metricas?.convites.inc({ resultado: aceito ? "aceito" : "recusado" });
     membro.aceitouConvite = aceito;
     const equipe = projeto.equipe!;
     const equipeFormada = aceito && projeto.papeisPendentes().length === 0;
     if (equipeFormada) {
       equipe.status = StatusEquipe.FORMADA;
       equipe.formadaEm = new Date();
+      this.metricas?.equipesFormadas.inc();
+      this.metricas?.formacaoEquipe.observe((equipe.formadaEm.getTime() - new Date(projeto.criadoEm).getTime()) / 1000);
     }
     await this.salvar(projeto);
     this.catalogo.invalidar();
@@ -315,7 +321,10 @@ export class ServicoProjetos {
 
   /** Recomendador do tipo do projeto envolvido pela pilha de decoradores vigente (undefined = sem decoradores). */
   private estrategiaConfigurada(projeto: Projeto, sobrepor?: string[]): RecomendacaoStrategy | undefined {
-    const base = this.sistema.obterFabrica(projeto.tipoCaptacao).criarRecomendador();
-    return this.decoradores.decorar(base, sobrepor);
+    const original = this.sistema.obterFabrica(projeto.tipoCaptacao).criarRecomendador();
+    const metricas = this.metricas;
+    // a medicao fica na camada mais interna: o tempo do algoritmo nao inclui cache, auditoria nem compressao
+    const base = metricas ? new MetricasDecorator(original, (algoritmo, segundos) => metricas.duracaoAlgoritmo.observe({ algoritmo }, segundos)) : original;
+    return this.decoradores.decorar(base, sobrepor) ?? (metricas ? base : undefined);
   }
 }

@@ -9,7 +9,7 @@ import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { registrarRespondedor } from "../../mensageria/ResponderRPC";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
 import { criarAppSaude } from "../comum/health";
-import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
+import { criarObservabilidade, redirecionarConsole, registrarMetricasProfissionais } from "../../observabilidade";
 import { criarTratadorConsultas } from "./tratadorConsultas";
 
 /** cinebridge-profissionais: dono do cadastro; responde as consultas da api na fila consulta-profissionais. */
@@ -20,6 +20,7 @@ async function bootstrap(): Promise<void> {
   await dataSource.initialize();
   if (await semearProfissionaisSeVazio(dataSource)) console.log("[PROFISSIONAIS] cadastro inicial criado");
 
+  registrarMetricasProfissionais(obs.metricas, (sql) => dataSource.query(sql));
   const canal = await conectarAmqp(montarUrlMQ());
   const adaptador = new AdaptadorInterno(new CatalogoProfissionais(dataSource), dataSource);
   await registrarRespondedor(canal, FILA_CONSULTA_PROFISSIONAIS, criarTratadorConsultas(adaptador));

@@ -5,7 +5,7 @@ import { GestaoProjetos } from "./GestaoProjetos";
 import { ligarGestao, publicadorEventosProjetos } from "./ligarGestao";
 import { registrarRotasProjetos } from "./rotas";
 import { criarAppSaude } from "../comum/health";
-import { criarObservabilidade, redirecionarConsole } from "../../observabilidade";
+import { criarObservabilidade, redirecionarConsole, registrarMetricasProjetos } from "../../observabilidade";
 import { conectarAmqp } from "../../mensageria/CanalAmqp";
 import { BarramentoRabbitMQ } from "../../eventos/BarramentoRabbitMQ";
 import { montarUrlMQ } from "../../eventos/criarBarramento";
@@ -18,6 +18,7 @@ async function bootstrap(): Promise<void> {
   const dataSource = criarDataSourceProjetos();
   await dataSource.initialize();
 
+  registrarMetricasProjetos(obs.metricas, (sql) => dataSource.query(sql));
   const canal = await conectarAmqp(montarUrlMQ());
   const barramento = new BarramentoRabbitMQ(canal);
   const gestao = new GestaoProjetos(dataSource.getRepository(RegistroProjeto), publicadorEventosProjetos(barramento));

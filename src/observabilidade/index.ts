@@ -10,6 +10,7 @@ export * from "./correlacao";
 export * from "./logger";
 export * from "./metricas";
 export * from "./instrumentarHttp";
+export * from "./metricasDominio";
 
 export interface Observabilidade {
   servico: string;

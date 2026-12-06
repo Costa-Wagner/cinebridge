@@ -1,4 +1,7 @@
 import { DataSource } from "typeorm";
+import { MetricasDecorator } from "../decoradores/MetricasDecorator";
+import { criarMetricas } from "../observabilidade/metricas";
+import { MetricasApi, criarMetricasApi } from "../observabilidade/metricasDominio";
 import { ServicoProjetos } from "./ServicoProjetos";
 import { CatalogoProfissionais } from "./CatalogoProfissionais";
 import { SistemaRecomendacao } from "../observers/SistemaRecomendacao";
@@ -84,6 +87,7 @@ function montar(
     recomendacoes?: Recomendacao[];
     convitesEmAndamento?: boolean;
     eventos?: BarramentoEventos;
+    metricas?: MetricasApi;
   } = {}
 ) {
   const manager = {
@@ -117,7 +121,7 @@ function montar(
   sistema.registrarFabrica(TipoCaptacao.DOCUMENTARIO, new FabricaDocumentario());
   const notificar = jest.spyOn(sistema, "notificarObservadores").mockImplementation(() => {});
   const recomendar = jest.spyOn(sistema, "recomendar");
-  const servico = new ServicoProjetos(dataSource, sistema, catalogo as unknown as CatalogoProfissionais, undefined, dados.eventos);
+  const servico = new ServicoProjetos(dataSource, sistema, catalogo as unknown as CatalogoProfissionais, undefined, dados.eventos, dados.metricas);
   return { servico, manager, sistema, notificar, recomendar, catalogo };
 }
 const tipos = (notificar: jest.SpyInstance) => notificar.mock.calls.map((c) => (c[0] as { tipo: TipoEvento }).tipo);
@@ -479,5 +483,60 @@ describe("ServicoProjetos: eventos do ciclo de vida do projeto", () => {
     expect(manager.save).toHaveBeenCalledWith(projeto);
     expect(erro).toHaveBeenCalledWith(expect.stringContaining("projeto.criado"), expect.any(Error));
     erro.mockRestore();
+  });
+});
+
+describe("ServicoProjetos: metricas de dominio", () => {
+  const novo = () => {
+    const base = criarMetricas("cinebridge-api", false);
+    return { base, metricas: criarMetricasApi(base) };
+  };
+  const texto = (base: ReturnType<typeof criarMetricas>) => base.registro.metrics();
+
+  it("mede o algoritmo mesmo sem decoradores configurados", async () => {
+    const { base, metricas } = novo();
+    const { servico, sistema } = montar({ projeto: criarProjeto(), profissionais: [ana, bruno], metricas });
+    const executar = jest.spyOn(sistema, "executarRecomendacao");
+    await servico.recomendar("x");
+    expect((executar.mock.calls[0][1] as { estrategia: unknown }).estrategia).toBeInstanceOf(MetricasDecorator);
+    expect(await texto(base)).toContain('recomendacao_duracao_seconds_count{servico="cinebridge-api",algoritmo="RecomendadorDocumentario"} 1');
+  });
+
+  it("a medicao fica sob a pilha: o recomendador registrado continua sendo o do tipo", async () => {
+    const { metricas } = novo();
+    const { servico, sistema } = montar({ projeto: criarProjeto(), profissionais: [ana, bruno], metricas });
+    servico.decoradores.definir("CACHE");
+    const executar = jest.spyOn(sistema, "executarRecomendacao");
+    const equipe = await servico.recomendar("x");
+    const { estrategia } = executar.mock.calls[0][1] as { estrategia: CacheDecorator };
+    expect(estrategia).toBeInstanceOf(CacheDecorator);
+    expect(estrategia.interno).toBeInstanceOf(MetricasDecorator);
+    expect(equipe!.estrategia).toBe("RecomendadorDocumentario");
+  });
+
+  it("conta convites aceitos e recusados, e mede a formacao da equipe", async () => {
+    const { base, metricas } = novo();
+    const pendente = convite("c1", StatusConvite.PENDENTE);
+    const outro = membro(Papel.EDITOR, bruno, { aceitouConvite: true });
+    const projeto = criarProjeto([membro(Papel.DIRETOR, ana, { convite: pendente }), outro]);
+    projeto.criadoEm = new Date(Date.now() - 120_000);
+    const existente = Object.assign(new Convite(), { id: "c1", status: StatusConvite.PENDENTE, projeto });
+    const { servico } = montar({ projeto, convite: existente, metricas });
+    await servico.responderConvite("c1", true);
+    const saida = await texto(base);
+    expect(saida).toContain('convites_respondidos_total{resultado="aceito",servico="cinebridge-api"} 1');
+    expect(saida).toContain('equipes_formadas_total{servico="cinebridge-api"} 1');
+    expect(saida).toMatch(/equipe_formacao_seconds_sum\{servico="cinebridge-api"\} 1[12]\d(\.\d+)?/);
+  });
+
+  it("recusa conta como recusado e nao forma equipe", async () => {
+    const { base, metricas } = novo();
+    const pendente = convite("c1", StatusConvite.PENDENTE);
+    const projeto = criarProjeto([membro(Papel.DIRETOR, ana, { convite: pendente })]);
+    const existente = Object.assign(new Convite(), { id: "c1", status: StatusConvite.PENDENTE, projeto });
+    await montar({ projeto, convite: existente, metricas }).servico.responderConvite("c1", false);
+    const saida = await texto(base);
+    expect(saida).toContain('convites_respondidos_total{resultado="recusado",servico="cinebridge-api"} 1');
+    expect(saida).toContain('equipes_formadas_total{servico="cinebridge-api"} 0');
   });
 });

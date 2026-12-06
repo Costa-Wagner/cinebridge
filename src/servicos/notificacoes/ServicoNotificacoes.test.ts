@@ -3,6 +3,8 @@ import { ServicoNotificacoes } from "./ServicoNotificacoes";
 import { Notificacao } from "./Notificacao";
 import { EnviadorNotificacao } from "./enviadores";
 import { EventoNotificacaoPayload } from "../../eventos/eventosNotificacao";
+import { criarMetricas } from "../../observabilidade/metricas";
+import { criarMetricasNotificacoes } from "../../observabilidade/metricasDominio";
 import { EventoProjeto } from "../../eventos/eventosProjeto";
 
 const AGORA = new Date("2026-11-10T12:00:00Z");
@@ -90,5 +92,17 @@ describe("ServicoNotificacoes", () => {
     const antes = Date.now();
     const [n] = await servico.processarEventoProjeto(eventoProjeto);
     expect(n.enviadoEm!.getTime()).toBeGreaterThanOrEqual(antes);
+  });
+
+  it("conta as notificacoes por canal e resultado (entrega e falha)", async () => {
+    const base = criarMetricas("cinebridge-notificacoes", false);
+    const email = enviadorFalso("EMAIL");
+    email.enviar.mockRejectedValueOnce(new Error("smtp fora"));
+    const repositorio = { save: jest.fn(async (n: Notificacao) => n), find: jest.fn() };
+    const servico = new ServicoNotificacoes(repositorio as unknown as Repository<Notificacao>, [email, enviadorFalso("MENSAGEM_INTERNA")], () => AGORA, criarMetricasNotificacoes(base));
+    await servico.processarEventoRecomendacao(eventoApi);
+    const saida = await base.registro.metrics();
+    expect(saida).toContain('notificacoes_total{canal="EMAIL",status="FALHA",servico="cinebridge-notificacoes"} 1');
+    expect(saida).toContain('notificacoes_total{canal="MENSAGEM_INTERNA",status="ENVIADA",servico="cinebridge-notificacoes"} 1');
   });
 });

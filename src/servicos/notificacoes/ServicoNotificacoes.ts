@@ -4,6 +4,7 @@ import { EnviadorNotificacao } from "./enviadores";
 import { MensagemNotificacao, mensagensDoEventoProjeto, mensagensDoEventoRecomendacao } from "./mensagens";
 import { EventoNotificacaoPayload } from "../../eventos/eventosNotificacao";
 import { EventoProjeto } from "../../eventos/eventosProjeto";
+import type { MetricasNotificacoes } from "../../observabilidade/metricasDominio";
 
 /** Transforma eventos em notificacoes: monta as mensagens, envia pelo canal e registra o resultado. */
 export class ServicoNotificacoes {
@@ -12,7 +13,8 @@ export class ServicoNotificacoes {
   constructor(
     private readonly repositorio: Repository<Notificacao>,
     enviadores: EnviadorNotificacao[],
-    private readonly agora: () => Date = () => new Date()
+    private readonly agora: () => Date = () => new Date(),
+    private readonly metricas?: MetricasNotificacoes
   ) {
     this.enviadores = new Map(enviadores.map((e) => [e.canal, e]));
   }
@@ -43,6 +45,7 @@ export class ServicoNotificacoes {
         notificacao.status = "FALHA";
         notificacao.erro = erro instanceof Error ? erro.message : String(erro);
       }
+      this.metricas?.entregas.inc({ canal: mensagem.canal, status: notificacao.status });
       registradas.push(await this.repositorio.save(notificacao));
     }
     return registradas;

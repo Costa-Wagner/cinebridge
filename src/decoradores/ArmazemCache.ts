@@ -5,17 +5,16 @@ export class ArmazemCache<V> {
   constructor(
     private readonly ttlMs: number = 30_000,
     private readonly maximo: number = 500,
-    private readonly agora: () => number = Date.now
+    private readonly agora: () => number = Date.now,
+    private readonly aoConsultar?: (acerto: boolean) => void
   ) {}
 
   obter(chave: string): V | undefined {
     const item = this.itens.get(chave);
-    if (!item) return undefined;
-    if (item.expiraEm <= this.agora()) {
-      this.itens.delete(chave);
-      return undefined;
-    }
-    return item.valor;
+    if (item && item.expiraEm <= this.agora()) this.itens.delete(chave);
+    const valor = item && item.expiraEm > this.agora() ? item.valor : undefined;
+    this.aoConsultar?.(valor !== undefined);
+    return valor;
   }
 
   guardar(chave: string, valor: V): void {
